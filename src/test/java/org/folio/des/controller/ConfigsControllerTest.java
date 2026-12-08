@@ -444,6 +444,22 @@ class ConfigsControllerTest extends BaseTest {
       .andExpectAll(status().isBadRequest());
   }
 
+  @Test
+  @DisplayName("Should reject a po line id that is not a UUID and not create a job")
+  void shouldNotRunConfigWithNonUuidPoLineId() throws Exception {
+    saveConfig(EDIFACT_CONFIG_REQUEST);
+    // A crafted value that would break the worker's CQL query if it were passed through as an id
+    var craftedRequest = "{\"poLineIds\":[\"x)) or ((cql.allRecords=1\"]}";
+
+    mockMvc
+      .perform(
+        post("/data-export-spring/configs/" + EDIFACT_CONFIG_ID + "/execute")
+          .contentType(MediaType.APPLICATION_JSON_VALUE)
+          .headers(defaultHeaders())
+          .content(craftedRequest))
+      .andExpectAll(status().isBadRequest());
+  }
+
   private DomainEvent<ExportConfig> pollConfigEventJson(String configId, DomainEventType type) {
     var topic = kafkaService.getTenantTopicName(Topic.CONFIG.getTopicName(), TENANT);
     try (var consumer = TestKafkaConsumer.subscribe(topic, kafkaProperties)) {
