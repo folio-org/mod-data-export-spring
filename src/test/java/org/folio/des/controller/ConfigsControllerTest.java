@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -28,6 +29,7 @@ import org.folio.des.domain.dto.event.DomainEvent;
 import org.folio.des.domain.dto.event.DomainEventType;
 import org.folio.des.repository.ExportConfigRepository;
 import org.folio.des.scheduling.bursar.BursarExportScheduler;
+import org.folio.des.service.JobService;
 import org.folio.des.support.BaseTest;
 import org.folio.des.support.TestKafkaConsumer;
 import org.junit.jupiter.api.AfterEach;
@@ -83,6 +85,8 @@ class ConfigsControllerTest extends BaseTest {
   private ExportConfigRepository repository;
   @MockitoSpyBean
   private BursarExportScheduler bursarExportScheduler;
+  @MockitoSpyBean
+  private JobService jobService;
 
   @AfterEach
   void clear(){
@@ -458,6 +462,8 @@ class ConfigsControllerTest extends BaseTest {
           .headers(defaultHeaders())
           .content(craftedRequest))
       .andExpectAll(status().isBadRequest());
+
+    verify(jobService, never()).upsertAndSendManualExecutionToKafka(any());
   }
 
   @Test
@@ -474,6 +480,8 @@ class ConfigsControllerTest extends BaseTest {
           .headers(defaultHeaders())
           .content(craftedConfig))
       .andExpectAll(status().isBadRequest());
+
+    verify(repository, never()).save(any());
   }
 
   private DomainEvent<ExportConfig> pollConfigEventJson(String configId, DomainEventType type) {
