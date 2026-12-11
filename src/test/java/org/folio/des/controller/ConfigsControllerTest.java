@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -28,6 +29,7 @@ import org.folio.des.domain.dto.event.DomainEvent;
 import org.folio.des.domain.dto.event.DomainEventType;
 import org.folio.des.repository.ExportConfigRepository;
 import org.folio.des.scheduling.bursar.BursarExportScheduler;
+import org.folio.des.service.JobService;
 import org.folio.des.support.BaseTest;
 import org.folio.des.support.TestKafkaConsumer;
 import org.junit.jupiter.api.AfterEach;
@@ -83,6 +85,8 @@ class ConfigsControllerTest extends BaseTest {
   private ExportConfigRepository repository;
   @MockitoSpyBean
   private BursarExportScheduler bursarExportScheduler;
+  @MockitoSpyBean
+  private JobService jobService;
 
   @AfterEach
   void clear(){
@@ -442,6 +446,42 @@ class ConfigsControllerTest extends BaseTest {
           .headers(defaultHeaders())
           .content(executeRequest))
       .andExpectAll(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("Should reject a po line id that is not a UUID and not create a job")
+  void shouldNotRunConfigWithNonUuidPoLineId() throws Exception {
+    saveConfig(EDIFACT_CONFIG_REQUEST);
+    // A crafted value that would break the worker's CQL query if it were passed through as an id
+    var craftedRequest = "{\"poLineIds\":[\"x)) or ((cql.allRecords=1\"]}";
+
+    mockMvc
+      .perform(
+        post("/data-export-spring/configs/" + EDIFACT_CONFIG_ID + "/execute")
+          .contentType(MediaType.APPLICATION_JSON_VALUE)
+          .headers(defaultHeaders())
+          .content(craftedRequest))
+      .andExpectAll(status().isBadRequest());
+
+    verify(jobService, never()).upsertAndSendManualExecutionToKafka(any());
+  }
+
+  @Test
+  @DisplayName("Should reject saving a config whose po line ids are not UUIDs")
+  void shouldNotSaveConfigWithNonUuidPoLineId() throws Exception {
+    // poLineIds of the shared vendorEdiOrdersExportConfig are format: uuid, so a stored config can't carry a crafted id either
+    var craftedConfig = EDIFACT_CONFIG_REQUEST.replace("\"configName\": \"edi_config\"",
+      "\"configName\": \"edi_config\", \"poLineIds\": [\"x)) or ((cql.allRecords=1\"]");
+
+    mockMvc
+      .perform(
+        post("/data-export-spring/configs")
+          .contentType(MediaType.APPLICATION_JSON_VALUE)
+          .headers(defaultHeaders())
+          .content(craftedConfig))
+      .andExpectAll(status().isBadRequest());
+
+    verify(repository, never()).save(any());
   }
 
   private DomainEvent<ExportConfig> pollConfigEventJson(String configId, DomainEventType type) {

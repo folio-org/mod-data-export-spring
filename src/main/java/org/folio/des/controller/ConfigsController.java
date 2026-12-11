@@ -75,6 +75,8 @@ public class ConfigsController implements ConfigsApi {
     log.info("executeExportConfig:: by exportConfigId={} for poLineIds={}.", exportConfigId, executeRequest.getPoLineIds());
     var exportConfig = manager.getConfigById(exportConfigId);
     var ediConfig = getExecutableEdiConfig(exportConfig);
+    // poLineIds are UUIDs in the request and in the shared vendorEdiOrdersExportConfig (schema format: uuid),
+    // so non-UUID values are already rejected with 400.
     ediConfig.setPoLineIds(executeRequest.getPoLineIds());
     var job = jobService.upsertAndSendManualExecutionToKafka(createJob(exportConfig));
     log.info("executeExportConfig:: configuration {} executed as jobId={}.", exportConfigId, job.getId());
