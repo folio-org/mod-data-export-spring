@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.EnumSet;
-import java.util.UUID;
 import java.util.Optional;
 
 import static org.folio.des.domain.dto.ExportType.EDIFACT_ORDERS_EXPORT;
@@ -76,9 +75,9 @@ public class ConfigsController implements ConfigsApi {
     log.info("executeExportConfig:: by exportConfigId={} for poLineIds={}.", exportConfigId, executeRequest.getPoLineIds());
     var exportConfig = manager.getConfigById(exportConfigId);
     var ediConfig = getExecutableEdiConfig(exportConfig);
-    // poLineIds are UUIDs in the request (schema format: uuid, so non-UUID values are already rejected with 400);
-    // the shared vendorEdiOrdersExportConfig keeps them as plain strings, and UUID.toString() yields the canonical form.
-    ediConfig.setPoLineIds(executeRequest.getPoLineIds().stream().map(UUID::toString).toList());
+    // poLineIds are UUIDs in the request and in the shared vendorEdiOrdersExportConfig (schema format: uuid),
+    // so non-UUID values are already rejected with 400.
+    ediConfig.setPoLineIds(executeRequest.getPoLineIds());
     var job = jobService.upsertAndSendManualExecutionToKafka(createJob(exportConfig));
     log.info("executeExportConfig:: configuration {} executed as jobId={}.", exportConfigId, job.getId());
     return new ResponseEntity<>(new ExportConfigExecuteResponse().jobId(String.valueOf(job.getId())), HttpStatus.CREATED);

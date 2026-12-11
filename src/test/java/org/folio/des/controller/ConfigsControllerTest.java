@@ -460,6 +460,22 @@ class ConfigsControllerTest extends BaseTest {
       .andExpectAll(status().isBadRequest());
   }
 
+  @Test
+  @DisplayName("Should reject saving a config whose po line ids are not UUIDs")
+  void shouldNotSaveConfigWithNonUuidPoLineId() throws Exception {
+    // poLineIds of the shared vendorEdiOrdersExportConfig are format: uuid, so a stored config can't carry a crafted id either
+    var craftedConfig = EDIFACT_CONFIG_REQUEST.replace("\"configName\": \"edi_config\"",
+      "\"configName\": \"edi_config\", \"poLineIds\": [\"x)) or ((cql.allRecords=1\"]");
+
+    mockMvc
+      .perform(
+        post("/data-export-spring/configs")
+          .contentType(MediaType.APPLICATION_JSON_VALUE)
+          .headers(defaultHeaders())
+          .content(craftedConfig))
+      .andExpectAll(status().isBadRequest());
+  }
+
   private DomainEvent<ExportConfig> pollConfigEventJson(String configId, DomainEventType type) {
     var topic = kafkaService.getTenantTopicName(Topic.CONFIG.getTopicName(), TENANT);
     try (var consumer = TestKafkaConsumer.subscribe(topic, kafkaProperties)) {
