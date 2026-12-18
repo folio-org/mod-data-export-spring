@@ -298,6 +298,7 @@ components:
           items:
             description: UUID of the PO line
             type: string
+            format: uuid
       required:
         - poLineIds
     # Deliberately not the shared job.json schema: this spec is generated with dateLibrary 'java8'
