@@ -105,9 +105,10 @@ public class ServiceConfiguration {
                                           ClaimsExportConfigMapper claimsExportConfigMapper,
                                           ExportConfigMapperResolver exportConfigMapperResolver,
                                           ExportConfigValidatorResolver exportConfigValidatorResolver,
-                                          ExportConfigDomainEventService exportConfigDomainEventService) {
+                                          ExportConfigDomainEventService exportConfigDomainEventService,
+                                          ExportJobScheduler exportJobScheduler) {
     return new ClaimsExportService(repository, claimsExportConfigMapper, exportConfigMapperResolver,
-      exportConfigValidatorResolver, exportConfigDomainEventService);
+      exportConfigValidatorResolver, exportConfigDomainEventService, exportJobScheduler);
   }
 
   @Bean

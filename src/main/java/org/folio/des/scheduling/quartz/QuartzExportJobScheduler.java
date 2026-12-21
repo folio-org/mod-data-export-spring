@@ -52,6 +52,25 @@ public class QuartzExportJobScheduler implements ExportJobScheduler {
     }
   }
 
+  @Override
+  @Transactional
+  public void unscheduleExportJob(ExportConfig exportConfig) {
+    if (exportConfig == null) {
+      return;
+    }
+
+    try {
+      JobKey jobKey = jobKeyResolver.resolve(exportConfig);
+      if (scheduleExists(jobKey)) {
+        scheduler.deleteJob(jobKey);
+        log.info("unscheduleExportJob:: job '{}' deleted for config id '{}'", jobKey, exportConfig.getId());
+      }
+    } catch (Exception e) {
+      log.warn("Error during unscheduling for config id '{}'", exportConfig.getId(), e);
+      throw new SchedulingException("Error during unscheduling", e);
+    }
+  }
+
   private void scheduleJob(JobKey jobKey, ExportConfig exportConfig) throws SchedulerException {
     ExportTrigger exportTrigger = triggerConverter.convert(exportConfig);
     if (exportTrigger == null) {

@@ -8,6 +8,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.testcontainers.shaded.org.awaitility.Awaitility.await;
 
 import java.time.LocalTime;
@@ -38,6 +41,8 @@ import org.quartz.SchedulerException;
 import org.quartz.impl.matchers.GroupMatcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest(properties = {
   "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}"
@@ -80,6 +85,53 @@ class EdifactExportJobSchedulerTest extends BaseTest {
 
     var jobKeys = scheduler.getJobKeys(GroupMatcher.anyJobGroup());
     assertTrue(CollectionUtils.isEmpty(jobKeys));
+  }
+
+  @Test
+  void testUnscheduleExportJob() throws SchedulerException {
+    ExportConfig config = getExportConfig();
+    edifactExportJobScheduler.scheduleExportJob(config);
+
+    edifactExportJobScheduler.unscheduleExportJob(config);
+
+    assertTrue(CollectionUtils.isEmpty(scheduler.getJobKeys(GroupMatcher.anyJobGroup())));
+  }
+
+  @Test
+  void testUnscheduleExportJobWhenNotScheduled() throws SchedulerException {
+    edifactExportJobScheduler.unscheduleExportJob(getExportConfig());
+
+    assertTrue(CollectionUtils.isEmpty(scheduler.getJobKeys(GroupMatcher.anyJobGroup())));
+  }
+
+  @Test
+  void testJobRemovedWhenOrderingConfigIsChangedToClaims() throws Exception {
+    var configId = UUID.randomUUID().toString();
+    ExportConfig orderingConfig = getExportConfig().id(configId).schedulePeriod(ExportConfig.SchedulePeriodEnum.NONE);
+    mockMvc.perform(MockMvcRequestBuilders.post("/data-export-spring/configs")
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .headers(defaultHeaders())
+        .content(asJsonString(orderingConfig)))
+      .andExpect(status().isCreated());
+    assertThat(scheduler.getJobKeys(GroupMatcher.anyJobGroup()), is(Set.of(JobKey.jobKey(configId, EXPORT_GROUP))));
+
+    // ui-organizations changes the type and removes the schedule
+    ExportConfig claimsConfig = getExportConfig().id(configId).type(ExportType.CLAIMS)
+      .schedulePeriod(ExportConfig.SchedulePeriodEnum.NONE);
+    claimsConfig.getExportTypeSpecificParameters().getVendorEdiOrdersExportConfig()
+      .integrationType(VendorEdiOrdersExportConfig.IntegrationTypeEnum.CLAIMING)
+      .ediSchedule(null);
+    try {
+      mockMvc.perform(put("/data-export-spring/configs/" + configId)
+          .contentType(MediaType.APPLICATION_JSON_VALUE)
+          .headers(defaultHeaders())
+          .content(asJsonString(claimsConfig)))
+        .andExpect(status().isNoContent());
+
+      assertTrue(CollectionUtils.isEmpty(scheduler.getJobKeys(GroupMatcher.anyJobGroup())));
+    } finally {
+      mockMvc.perform(delete("/data-export-spring/configs/" + configId).headers(defaultHeaders()));
+    }
   }
 
   @Test

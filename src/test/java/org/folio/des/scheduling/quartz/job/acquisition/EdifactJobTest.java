@@ -174,6 +174,21 @@ class EdifactJobTest {
     verify(scheduler).deleteJob(JOB_KEY);
   }
 
+  @Test
+  void testExecuteSkippedAndJobDeletedWhenExportConfigIsNotOrdering() throws SchedulerException {
+    when(contextBuilder.forSystemUser(any(), any())).thenReturn(folioExecutionContext);
+    when(jobExecutionContext.getJobDetail()).thenReturn(getJobDetail());
+    when(jobExecutionContext.getScheduler()).thenReturn(scheduler);
+    when(exportTypeBasedConfigManager.getConfigById(EXPORT_CONFIG_ID)).thenReturn(getExportConfig().type(ExportType.CLAIMS));
+
+    edifactJob.execute(jobExecutionContext);
+
+    verify(scheduler).deleteJob(JOB_KEY);
+    verify(jobService, times(0)).upsertAndSendToKafka(any(), anyBoolean(), anyBoolean());
+    verify(jobExecutionService, times(0)).sendJobCommand(any());
+    verify(dataExportSpringClient, times(0)).sendJob(any());
+  }
+
   private void verifyExceptionThrownAndJobNotExecuted(Class exceptionClass, String exceptionMessage,
                                                       JobExecutionContext jobExecutionContext) {
     Throwable ex = assertThrows(exceptionClass, () -> edifactJob.execute(jobExecutionContext));
