@@ -7,6 +7,7 @@ import org.folio.des.mapper.ExportConfigMapperResolver;
 import org.folio.des.domain.dto.ExportConfig;
 import org.folio.des.domain.dto.ExportTypeSpecificParameters;
 import org.folio.des.repository.ExportConfigRepository;
+import org.folio.des.scheduling.ExportJobScheduler;
 import org.folio.des.service.config.ExportConfigDomainEventService;
 import org.folio.des.service.config.impl.BaseExportConfigService;
 import org.folio.des.validator.ExportConfigValidatorResolver;
@@ -17,17 +18,23 @@ import java.util.UUID;
 @Log4j2
 public class ClaimsExportService extends BaseExportConfigService {
 
+  private final ExportJobScheduler exportJobScheduler;
+
   public ClaimsExportService(ExportConfigRepository repository, BaseExportConfigMapper defaultExportConfigMapper,
                              ExportConfigMapperResolver exportConfigMapperResolver, ExportConfigValidatorResolver exportConfigValidatorResolver,
-                             ExportConfigDomainEventService exportConfigDomainEventService) {
+                             ExportConfigDomainEventService exportConfigDomainEventService,
+                             ExportJobScheduler exportJobScheduler) {
     super(repository, defaultExportConfigMapper, exportConfigMapperResolver, exportConfigValidatorResolver, exportConfigDomainEventService);
+    this.exportJobScheduler = exportJobScheduler;
   }
 
   @Override
   public void updateConfig(String configId, ExportConfig exportConfig) {
     setExportConfigId(exportConfig);
     super.updateConfig(configId, exportConfig);
-    log.info("updateConfig:: jobs rescheduled for export config id='{}'", exportConfig.getId());
+    // Claims are never scheduled: remove the schedule left over when an Ordering config was changed to Claims
+    exportJobScheduler.unscheduleExportJob(exportConfig);
+    log.info("updateConfig:: jobs unscheduled for export config id='{}'", exportConfig.getId());
   }
 
   @Override

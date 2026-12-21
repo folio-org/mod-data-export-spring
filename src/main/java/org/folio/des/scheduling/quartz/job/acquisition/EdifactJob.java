@@ -6,6 +6,7 @@ import static org.folio.des.scheduling.quartz.QuartzConstants.TENANT_ID_PARAM;
 import org.folio.des.builder.job.JobCommandSchedulerBuilder;
 import org.folio.des.client.DataExportSpringClient;
 import org.folio.des.domain.dto.ExportConfig;
+import org.folio.des.domain.dto.ExportType;
 import org.folio.des.domain.dto.Job;
 import org.folio.des.exceptions.SchedulingException;
 import org.folio.des.service.JobExecutionService;
@@ -38,6 +39,9 @@ public class EdifactJob implements org.quartz.Job {
       String tenantId = getTenantId(jobExecutionContext);
       executionService.executeSystemUserScoped(tenantId, () -> {
         Job job = getJob(jobExecutionContext);
+        if (job == null) {
+          return null;
+        }
         Job resultJob = jobService.upsertAndSendToKafka(job, false, false);
         log.info("execute:: configured task saved in DB jobId: {}", resultJob.getId());
         if (resultJob.getId() != null) {
@@ -74,6 +78,13 @@ public class EdifactJob implements org.quartz.Job {
     }
     try {
       ExportConfig exportConfig = exportTypeBasedConfigManager.getConfigById(exportConfigId);
+      if (exportConfig.getType() != ExportType.EDIFACT_ORDERS_EXPORT) {
+        // the configuration was changed to another type (for ex. Ordering to Claims) and must not run on a schedule
+        log.warn("getJob:: configuration id '{}' has type '{}' and is not scheduled any more. The job will be unscheduled",
+          exportConfigId, exportConfig.getType());
+        deleteJob(jobExecutionContext);
+        return null;
+      }
       return createJob(exportConfig);
     } catch (NotFoundException e) {
       // if configuration cannot be found for scheduled job, it means that it was removed (for ex. by removing

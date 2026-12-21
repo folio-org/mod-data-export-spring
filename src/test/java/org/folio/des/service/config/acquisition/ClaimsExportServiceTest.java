@@ -4,6 +4,7 @@ import static org.folio.des.support.TestUtils.setInternalState;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,7 @@ import org.folio.des.mapper.DefaultExportConfigMapper;
 import org.folio.des.mapper.ExportConfigMapperResolver;
 import org.folio.des.mapper.acquisition.ClaimsExportConfigMapperImpl;
 import org.folio.des.repository.ExportConfigRepository;
+import org.folio.des.scheduling.ExportJobScheduler;
 import org.folio.des.service.config.ExportConfigDomainEventService;
 import org.folio.des.validator.ExportConfigValidatorResolver;
 import org.folio.des.validator.acquisition.ClaimsExportParametersValidator;
@@ -48,6 +50,7 @@ class ClaimsExportServiceTest {
         .fileFormat(VendorEdiOrdersExportConfig.FileFormatEnum.CSV)));
 
   private ExportConfigRepository repository;
+  private ExportJobScheduler exportJobScheduler;
   private ClaimsExportService service;
 
   @BeforeEach
@@ -63,8 +66,9 @@ class ClaimsExportServiceTest {
     setInternalState(claimsExportConfigMapper, "validator", validator);
 
     repository = mock(ExportConfigRepository.class);
+    exportJobScheduler = mock(ExportJobScheduler.class);
     service = new ClaimsExportService(repository, claimsExportConfigMapper, exportConfigMapperResolver, exportConfigValidatorResolver,
-      mock(ExportConfigDomainEventService.class));
+      mock(ExportConfigDomainEventService.class), exportJobScheduler);
   }
 
   @Test
@@ -77,6 +81,7 @@ class ClaimsExportServiceTest {
     // the mocked repository does not run JPA auditing, so the mapped metadata is empty
     assertEquals(new Metadata(), response.getMetadata());
     assertEquals(CLAIMS_EXPORT_CONFIG, response.metadata(null));
+    verifyNoInteractions(exportJobScheduler);
   }
 
   @Test
@@ -89,6 +94,7 @@ class ClaimsExportServiceTest {
     service.updateConfig(CLAIMS_EXPORT_CONFIG.getId(), CLAIMS_EXPORT_CONFIG);
 
     verify(repository).save(any());
+    verify(exportJobScheduler).unscheduleExportJob(CLAIMS_EXPORT_CONFIG);
   }
 
 }
