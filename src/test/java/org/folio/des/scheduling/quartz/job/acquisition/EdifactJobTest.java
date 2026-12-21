@@ -176,7 +176,6 @@ class EdifactJobTest {
 
   @Test
   void testExecuteSkippedAndJobDeletedWhenExportConfigIsNotOrdering() throws SchedulerException {
-    when(systemUserService.getAuthedSystemUser(any())).thenReturn(SystemUser.builder().build());
     when(contextBuilder.forSystemUser(any(), any())).thenReturn(folioExecutionContext);
     when(jobExecutionContext.getJobDetail()).thenReturn(getJobDetail());
     when(jobExecutionContext.getScheduler()).thenReturn(scheduler);
